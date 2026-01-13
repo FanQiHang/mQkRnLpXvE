@@ -1,7 +1,7 @@
 # Code
 
-The attack for CodeT5-base is detailed in ./Vul_detection/DiverseVul/pipeline.sh, which includes methods such as
-CodexDagger (proxy model: CodeT5-base-M), Random, Textfooler, and LSH.
+The attack for CodeT5-base is detailed in ./Vul_detection/DiverseVul/pipeline_example.sh, which includes methods such as
+RAPTOR (proxy model: CodeT5-base-M), Random, Textfooler, LSH, ALERT, MHM, and RNNS.
 
 Before initiating the attacks, you need to prepare the datasets and pre-trained models, where the DiverseVul dataset is
 sourced from https://drive.google.com/file/d/12IWKhmLhq7qn5B_iXgn5YerOQtkH-6RG/view?usp=sharing and the PrimeVul dataset
