@@ -62,6 +62,7 @@ class MHM_Attacker():
         processed_code = " ".join(code_tokens)
         prog_length = len(code_tokens)
 
+        # 其他两个baseline使用的mlm的tokenizer，是因为要计算分数，这里不是用来计算分数的，而是获取uid的
         # words, sub_words, keys = _tokenize(processed_code, tokenizer)
         words, sub_words, keys = _tokenize_our_method(processed_code, tokenizer, self.args.model)
         raw_tokens = copy.deepcopy(words)
@@ -134,6 +135,7 @@ class MHM_Attacker():
             except:
                 pass
 
+        # 攻击失败
         return {'succ': False, 'tokens': code, 'raw_tokens': None, "prog_length": prog_length,
                 "new_pred": res["new_pred"], "is_success": -1, "old_uid": old_uid,
                 "score_info": res["old_prob"][0] - res["new_prob"][0], "nb_changed_var": len(old_uids),
@@ -170,9 +172,11 @@ class MHM_Attacker():
             for c in random.sample(self.idx2token, _n_candi):
                 if isUID(c):
                     # candi_token.append(c)
+                    # 变量名长度不能大于10
                     candi_token.append(c[:self.args.len_word])
                     candi_tokens.append(copy.deepcopy(_tokens))
                     candi_labels.append(_label)
+                    # 替换变量名
                     candi_tokens[-1] = get_example(candi_tokens[-1], selected_uid, c, "c")
 
             new_example = []
@@ -336,6 +340,7 @@ def main():
 
     common_path = str(args.model) + '_mhm_' + str(args.codebleu_budget)
 
+    '''加载模型'''
     model, tokenizer = load_model(args.model, args.device, args)
 
     codebert_mlm = RobertaForMaskedLM.from_pretrained(args.base_model)
@@ -346,6 +351,7 @@ def main():
     args.start_step = 0
 
     if args.model == 'graphcodebert':
+        '''仅攻击200个样本'''
         idx_0, idx_1 = load_predict_bert('graphcodebert', args)
         idx_attack = idx_0[:100] + idx_1[:100]
         eval_dataset = process_dataset_bert(args.model, tokenizer, args, idx_attack, args.test_data_file)
@@ -372,9 +378,10 @@ def main():
     # recoder = Recorder(args.csv_store_path)
 
     # attacker = MHM_Attacker(args, model, codebert_mlm, tokenizer_mlm, token2id, id2token)
+    # 需要确认一下是不是 tokenizer
     attacker = MHM_Attacker(args, model, codebert_mlm, tokenizer, token2id, id2token)
 
-    print("ATTACKER BUILT!")
+    # print("ATTACKER BUILT!")
 
     total_cnt = 0
     final_data = {}
@@ -403,6 +410,7 @@ def main():
             ground_truth = example[1].item()
 
         if not orig_label == ground_truth:
+            # 预测正确的样本才会被攻击
             model.query = 0
             continue
 
@@ -421,6 +429,7 @@ def main():
             else:
                 codes_dict['state'] = 'failed'
 
+            # 在这里计算一次codeblue值
             codes_dict['codebleu'] = get_codebleu_512(code, _res['tokens'], tokenizer, args.model)
             codebleu_ls.append(codes_dict['codebleu'])
             codes_dict['query_num'] = model.query
@@ -446,7 +455,8 @@ def main():
         
         if (index+1) % 20 == 0:
             print("[TIMER] Running Progress:", progress.format(index+1))
-
+            
+    '''总次数需要减去对预测错误的样本进行判断的次数'''
     final_data['query_nums'] = sum(query_num_ls) / len(query_num_ls)
     final_data['total_X_adv_number'] = total_cnt
     final_data['attack_suc_number'] = success_attack
@@ -454,33 +464,33 @@ def main():
     final_data['Robustness'] = 1 - success_attack / total_cnt
     final_data['codebleu_mean'] = sum(codebleu_ls) / len(codebleu_ls)
     final_data['codebleu_min'] = min(codebleu_ls)
-
+    # 总体评估攻击的效果
     eval_dataset = process_dataset(args.model, tokenizer, args,
                                    os.path.join(THIS_DIR, "./saved_results/mhm/tmp/baseline_" + common_path + "_temp_attack_results.json"))
 
     pred_prob, pred_label, true_label = model.compute(eval_dataset, args.eval_batch_size)
 
-    print(pred_label, true_label)
+    # print(pred_label, true_label)
 
-
+    # 计算混淆矩阵
     from sklearn.metrics import confusion_matrix, f1_score, roc_curve, auc
     import numpy as np
     eval_acc = np.mean(true_label == pred_label)
 
-    print(eval_acc, 'eval_acc')
+    # print(eval_acc, 'eval_acc')
 
-    print(confusion_matrix(true_label, pred_label).ravel())
+    # print(confusion_matrix(true_label, pred_label).ravel())
 
     tn, fp, fn, tp = confusion_matrix(true_label, pred_label, labels=[0, 1]).ravel()
-
+    # 计算误报率（False Positive Rate, FPR）
     fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
-
+    # 计算漏报率（False Negative Rate, FNR）
     fnr = fn / (fn + tp) if (fn + tp) > 0 else 0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0
     f1 = f1_score(true_label, pred_label)
 
-
+    # 计算 ROC 曲线
     fpr_, tpr_, thresholds = roc_curve(true_label, np.array(pred_prob)[:, 1])
     fnr_ls = 1 - tpr_
     index = np.argmin(np.abs(fpr_ - 0.1))
@@ -493,9 +503,9 @@ def main():
     np.savez(file, fpr_=fpr_, tpr_=tpr_)
 
     tn, fp, fn, tp = confusion_matrix(true_label, pred_label, labels=[1, 0]).ravel()
-
+    # 计算误报率（False Positive Rate, FPR）
     fpr_0 = fp / (fp + tn) if (fp + tn) > 0 else 0
-
+    # 计算漏报率（False Negative Rate, FNR）
     fnr_0 = fn / (fn + tp) if (fn + tp) > 0 else 0
     recall_0 = tp / (tp + fn) if (tp + fn) > 0 else 0
     precision_0 = tp / (tp + fp) if (tp + fp) > 0 else 0

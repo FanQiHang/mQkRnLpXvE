@@ -41,7 +41,7 @@ class RnnsAttacker():
 
 
     def _get_variable_info(self):
-        print("[DEBUG] Entering _get_variable_info")
+        # print("[DEBUG] Entering _get_variable_info")
         codes = []
         variables = []
         variable_embs = []
@@ -54,15 +54,15 @@ class RnnsAttacker():
         
         # If exist cache, load and return
         if os.path.exists(emb_path) and os.path.exists(name_path):
-            print("[INFO] Loading variable embeddings from cache...")
+            # print("[INFO] Loading variable embeddings from cache...")
             variable_embs = np.load(emb_path)
             with open(name_path, "r", encoding="utf-8") as f:
                 variables = json.load(f)
-            print(f"[INFO] Loaded {len(variables)} variable embeddings.")
+            # print(f"[INFO] Loaded {len(variables)} variable embeddings.")
             return variable_embs, variables
             
         # Else, recalculate embds
-        print("[INFO] Building variable embeddings from scratch...")
+        # print("[INFO] Building variable embeddings from scratch...")
         
         # codebert_mlm = RobertaForMaskedLM.from_pretrained(self.args.base_model)
         # tokenizer_mlm = RobertaTokenizer.from_pretrained(self.args.base_model)
@@ -100,7 +100,7 @@ class RnnsAttacker():
 
         variables = list(set(variables))
         # print(f"[DEBUG] variables: \n\t{variables}")
-        print(f"[DEBUG] IN _get_variable_info, len(variables): {len(variables)}")
+        # print(f"[DEBUG] IN _get_variable_info, len(variables): {len(variables)}")
         
         for var in tqdm(variables, desc="Building variable embeddings"):
             sub_words = tokenizer_mlm.tokenize(var)
@@ -121,10 +121,10 @@ class RnnsAttacker():
                 orig_embeddings = codebert_mlm.roberta(input_ids_.to('cuda'))[0][0][1:-1]
                 if orig_embeddings.numel() == 0:
                     print("[ERROR][EMPTY EMBEDDING]")
-                    print("  var:", var)
-                    print("  sub_words:", sub_words)
-                    print("  input_ids:", input_ids_.tolist())
-                    print("  orig_embeddings shape:", orig_embeddings.shape)
+                    # print("  var:", var)
+                    # print("  sub_words:", sub_words)
+                    # print("  input_ids:", input_ids_.tolist())
+                    # print("  orig_embeddings shape:", orig_embeddings.shape)
     
                 mean_embedding = torch.mean(orig_embeddings, dim=0, keepdim=True).cpu().detach().numpy()[0]
                 
@@ -138,7 +138,7 @@ class RnnsAttacker():
         with open(name_path, "w", encoding="utf-8") as f:
             json.dump(variables, f, ensure_ascii=False)
 
-        print(f"[INFO] Cached variable embeddings to {cache_dir}")
+        # print(f"[INFO] Cached variable embeddings to {cache_dir}")
         
         return variable_embs, variables
 
@@ -179,6 +179,7 @@ class RnnsAttacker():
         new_example = []
 
         masked_token_list, masked_var_list = get_replaced_var_code_with_meaningless_char(words_list, positions)
+        # replace_token_positions 表示着，哪一个位置的token被替换了.
 
         for index, tokens in enumerate([words_list] + masked_token_list):
 
@@ -404,16 +405,18 @@ class RnnsAttacker():
 
                         adv_code = get_example(final_code, tgt_word, candidate, "c")
 
+                        # 再攻击就超过阈值了
                         code_blue = get_codebleu_512(code, adv_code, self.tokenizer_tgt, self.args.model)
                         if code_blue < self.args.codebleu_budget:
                             is_success = -2
+                            # 上一轮的对抗样本
                             adv_code = final_code
                             return code, prog_length, adv_code, true_label, orig_label, temp_label, is_success, variable_names, names_to_importance_score, nb_changed_var, nb_changed_pos, replaced_words
 
-                        print("%s SUC! %s => %s (%.5f => %.5f)" % \
-                              ('>>', tgt_word, candidate,
-                               current_prob,
-                               temp_prob[orig_label]), flush=True)
+                        # print("%s SUC! %s => %s (%.5f => %.5f)" % \
+                        #       ('>>', tgt_word, candidate,
+                        #        current_prob,
+                        #        temp_prob[orig_label]), flush=True)
                         return code, prog_length, adv_code, true_label, orig_label, temp_label, is_success, variable_names, names_to_importance_score, nb_changed_var, nb_changed_pos, replaced_words
 
                     else:
@@ -421,6 +424,7 @@ class RnnsAttacker():
                         if gap > 0:
                             golden_prob_decrease_track[substitute_list[index]] = gap
 
+                # 保存上一次操作的final_code
                 the_code = copy.deepcopy(final_code)
 
                 if len(golden_prob_decrease_track) > 0:
@@ -483,10 +487,10 @@ class RnnsAttacker():
                         replaced_words[tgt_word] = best_candidate
                         final_code = get_example(final_code, tgt_word, best_candidate, "c")
                         adv_code = final_code
-                        print("%s ACC! %s => %s (%.5f => %.5f)" % \
-                              ('>>', tgt_word, best_candidate,
-                               current_prob + most_gap,
-                               current_prob), flush=True)
+                        # print("%s ACC! %s => %s (%.5f => %.5f)" % \
+                        #       ('>>', tgt_word, best_candidate,
+                        #        current_prob + most_gap,
+                        #        current_prob), flush=True)
 
                     break
 
@@ -496,14 +500,16 @@ class RnnsAttacker():
                         replaced_words[tgt_word] = best_candidate
                         final_code = get_example(final_code, tgt_word, best_candidate, "c")
                         adv_code = final_code
-                        print("%s ACC! %s => %s (%.5f => %.5f)" % \
-                              ('>>', tgt_word, best_candidate,
-                               current_prob + most_gap,
-                               current_prob), flush=True)
+                        # print("%s ACC! %s => %s (%.5f => %.5f)" % \
+                        #       ('>>', tgt_word, best_candidate,
+                        #        current_prob + most_gap,
+                        #        current_prob), flush=True)
                     break
 
+            # 没有攻击成功，超过阈值之后，不再进行攻击
             code_blue = get_codebleu_512(code, adv_code, self.tokenizer_tgt, self.args.model)
             if code_blue < self.args.codebleu_budget:
+                # 上一轮的对抗样本
                 is_success = -2
                 adv_code = the_code
                 return code, prog_length, adv_code, true_label, orig_label, temp_label, is_success, variable_names, names_to_importance_score, nb_changed_var, nb_changed_pos, replaced_words
@@ -586,21 +592,23 @@ def main():
     args.start_epoch = 0
     args.start_step = 0
 
+    '''加载模型'''
     model, tokenizer = load_model(args.model, args.device, args)
 
     ## Load CodeBERT (MLM) model
-    codebert_mlm = RobertaForMaskedLM.from_pretrained("../../../models/codebert-base-mlm")
-    tokenizer_mlm = RobertaTokenizer.from_pretrained("../../../models/codebert-base-mlm")
+    codebert_mlm = RobertaForMaskedLM.from_pretrained("microsoft/codebert-base-mlm")
+    tokenizer_mlm = RobertaTokenizer.from_pretrained("microsoft/codebert-base-mlm")
     codebert_mlm.to('cuda')
 
-    print(f"[DEBUG] Processing dataset start!")
+    # print(f"[DEBUG] Processing dataset start!")
     if args.model == 'graphcodebert':
+        '''仅攻击200个样本'''
         idx_0, idx_1 = load_predict_bert('graphcodebert', args)
         idx_attack = idx_0[:100] + idx_1[:100]
         eval_dataset = process_dataset_bert(args.model, tokenizer, args, idx_attack, args.test_data_file)
     else:
         eval_dataset = process_dataset(args.model, tokenizer, args, args.test_data_file)
-    print(f"[DEBUG] Processing dataset finished!")
+    # print(f"[DEBUG] Processing dataset finished!")
     source_codes = []
     with open(args.test_data_file) as f:
         for line in f:
@@ -619,9 +627,9 @@ def main():
     
     success_attack = 0
     total_cnt = 0
-    print(f"[DEBUG] Initializing RnnsAttacker start!")
+    # print(f"[DEBUG] Initializing RnnsAttacker start!")
     attacker = RnnsAttacker(args, model, tokenizer, codebert_mlm, tokenizer_mlm, use_bpe=1, threshold_pred_score=0)
-    print(f"[DEBUG] Initializing RnnsAttacker finished!")
+    # print(f"[DEBUG] Initializing RnnsAttacker finished!")
     final_data = {}
     codebleu_ls = []
     query_num_ls = []
@@ -636,6 +644,8 @@ def main():
 
         code, prog_length, adv_code, true_label, orig_label, temp_label, is_success, variable_names, names_to_importance_score, nb_changed_var, nb_changed_pos, replaced_words = attacker.attack(example, code)
 
+        '''如果找不到，则认为是攻击失败，这个baseline都做了统一'''
+        '''只记录预测正确的，进行对抗样本攻击的样本是预测正确的'''
         if is_success >= -3:
 
             total_cnt += 1
@@ -645,6 +655,7 @@ def main():
             else:
                 codes_dict['state'] = 'failed'
 
+            # 在这里计算一次codeblue值
             codes_dict['codebleu'] = get_codebleu_512(code, adv_code, tokenizer, args.model)
             codebleu_ls.append(codes_dict['codebleu'])
             codes_dict['query_num'] = model.query
@@ -665,6 +676,7 @@ def main():
                 json_line = json.dumps(codes_dict, ensure_ascii=False)
                 file.write(json_line + "\n")
 
+        '''很关键，要改回去为0，下一个样本重新计算'''
         model.query = 0
         
         if (index+1) % 20 == 0:
@@ -674,6 +686,7 @@ def main():
         # if iii > 5:
         #     break
 
+    '''总次数需要减去对预测错误的样本进行判断的次数'''
     final_data['query_nums'] = sum(query_num_ls) / len(query_num_ls)
     final_data['total_X_adv_number'] = total_cnt
     final_data['attack_suc_number'] = success_attack
@@ -681,30 +694,33 @@ def main():
     final_data['Robustness'] = 1 - success_attack / total_cnt
     final_data['codebleu_mean'] = sum(codebleu_ls) / len(codebleu_ls)
     final_data['codebleu_min'] = min(codebleu_ls)
+    # 总体评估攻击的效果
     eval_dataset = process_dataset(args.model, tokenizer, args,
                                    os.path.join(THIS_DIR, "./saved_results/rnns/tmp/baseline_" + common_path + "_temp_attack_results.json") )
 
     pred_prob, pred_label, true_label = model.compute(eval_dataset, args.eval_batch_size)
 
-    print(pred_label, true_label)
+    # print(pred_label, true_label)
 
+    # 计算混淆矩阵
     from sklearn.metrics import confusion_matrix, f1_score, roc_curve, auc
     import numpy as np
     eval_acc = np.mean(true_label == pred_label)
 
-    print(eval_acc, 'eval_acc')
+    # print(eval_acc, 'eval_acc')
 
-    print(confusion_matrix(true_label, pred_label).ravel())
+    # print(confusion_matrix(true_label, pred_label).ravel())
 
     tn, fp, fn, tp = confusion_matrix(true_label, pred_label, labels=[0, 1]).ravel()
-
+    # 计算误报率（False Positive Rate, FPR）
     fpr = fp / (fp + tn) if (fp + tn) > 0 else 0
-
+    # 计算漏报率（False Negative Rate, FNR）
     fnr = fn / (fn + tp) if (fn + tp) > 0 else 0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0
     f1 = f1_score(true_label, pred_label)
 
+    # 计算 ROC 曲线
     fpr_, tpr_, thresholds = roc_curve(true_label, np.array(pred_prob)[:, 1])
     fnr_ls = 1 - tpr_
     index = np.argmin(np.abs(fpr_ - 0.1))
@@ -717,9 +733,9 @@ def main():
     np.savez(file, fpr_=fpr_, tpr_=tpr_)
 
     tn, fp, fn, tp = confusion_matrix(true_label, pred_label, labels=[1, 0]).ravel()
-
+    # 计算误报率（False Positive Rate, FPR）
     fpr_0 = fp / (fp + tn) if (fp + tn) > 0 else 0
-
+    # 计算漏报率（False Negative Rate, FNR）
     fnr_0 = fn / (fn + tp) if (fn + tp) > 0 else 0
     recall_0 = tp / (tp + fn) if (tp + fn) > 0 else 0
     precision_0 = tp / (tp + fp) if (tp + fp) > 0 else 0
