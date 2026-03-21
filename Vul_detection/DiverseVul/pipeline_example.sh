@@ -90,6 +90,10 @@ python a_embeddings_save.py --attack_model codet5-base
 
 python a_embeddings_save_ori.py --attack_model codet5-base
 
+python a_embeddings_save.py --attack_model codet5-small
+
+python a_embeddings_save_ori.py --attack_model codet5-small
+
 # (2) Cross-family distillation
 run_codet5-base_codebert_distillation.sh
 
