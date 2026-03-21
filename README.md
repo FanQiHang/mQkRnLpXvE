@@ -1,5 +1,7 @@
 # Code
 
+Implementation details are provided in our technical report at [appendix.pdf](https://github.com/FanQiHang/mQkRnLpXvE/blob/master/requirements.txt).
+
 The attack for CodeT5-base is detailed in ./Vul_detection/DiverseVul/pipeline_example.sh, which includes methods such as
 RAPTOR (proxy model: CodeT5-base-M), Random, Textfooler, LSH, ALERT, MHM, and RNNS.
 
