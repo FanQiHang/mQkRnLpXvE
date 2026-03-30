@@ -9,8 +9,8 @@ Before initiating the attacks, you need to prepare the datasets and pre-trained 
 sourced from https://drive.google.com/file/d/12IWKhmLhq7qn5B_iXgn5YerOQtkH-6RG/view?usp=sharing and the PrimeVul dataset
 is sourced from https://drive.google.com/drive/folders/1cznxGme5o6A_9tT8T47JUh3MPEpRYiKK.
 
-Please place the downloaded datasets into folders ./Vul_detection/DiverseVul/dataset and 
-./Vul_detection/PrimeVul/dataset, respectively.
+The datasets processed according to the methods described in the paper are available at ./Vul_detection/DiverseVul/dataset and 
+./Vul_detection/PrimeVul/dataset. We leverage train.jsonl to fine-tune the models, while using test.jsonl to assess model performance and attack efficacy.
 
 Please download the pre-trained models from the corresponding links into the respective folders. The mapping between the
 models and folders is shown in the table below.
